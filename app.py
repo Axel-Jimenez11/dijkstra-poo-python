@@ -31,13 +31,17 @@ ESTILOS = """
 <style>
 .block-container {padding-top: 2.5rem; max-width: 1300px;}
 h1 {font-weight: 800; letter-spacing: -0.02em;}
-.etiqueta {color: #B45309; font-weight: 700; font-size: 0.85rem;
+.etiqueta {color: #FBBF24; font-weight: 700; font-size: 0.85rem;
     letter-spacing: 0.1em;}
-.paso {background: #FFFFFF; border: 1px solid #CFE3DF;
-    border-top: 4px solid #F59E0B; border-radius: 12px;
+.paso {background: #132624; border: 1px solid #1F4A46;
+    border-top: 4px solid #FBBF24; border-radius: 12px;
     padding: 14px 16px; height: 100%;}
-.paso b {color: #0F766E;}
-.paso span {color: #35504E; font-size: 0.95rem;}
+.paso b {color: #2DD4BF;}
+.paso span {color: #B7D4CF; font-size: 0.95rem;}
+button[kind="primary"], button[kind="primaryFormSubmit"] {
+    background-color: #0F766E; color: #FFFFFF; border: 0;}
+button[kind="primary"]:hover, button[kind="primaryFormSubmit"]:hover {
+    background-color: #0D9488; color: #FFFFFF;}
 </style>
 """
 
@@ -45,7 +49,7 @@ ESTILO_NODO = (
     'node [shape=circle, style=filled, fillcolor="#E3F1EE", '
     'color="#0F766E", fontcolor="#0B2B2A"];'
 )
-ESTILO_ARISTA = 'edge [color="#7FAFA9", fontcolor="#35504E"];'
+ESTILO_ARISTA = 'edge [color="#5E9A94", fontcolor="#CFE3DF"];'
 ESTILO_RUTA = 'color="#F59E0B", penwidth=3'
 
 

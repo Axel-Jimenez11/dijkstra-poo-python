@@ -1,4 +1,6 @@
 streamlit>=1.40
+pandas
 flake8
 ruff
 mypy
+pandas-stubs
