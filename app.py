@@ -1,9 +1,7 @@
-"""
-Título: Proyecto 3: Interfaz web con Streamlit para Dijkstra
+"""Título: Proyecto 3: Interfaz web con Streamlit para Dijkstra
 Nombre del autor: Axel Salvador Jimenez Lopez
 Fecha: 14 de noviembre del 2026
-Descripción: App Streamlit para agregar conexiones y calcular rutas.
-"""
+Descripción: App Streamlit para agregar conexiones y calcular rutas."""
 
 from itertools import pairwise
 from pathlib import Path

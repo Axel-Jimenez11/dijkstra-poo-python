@@ -1,3 +1,9 @@
+"""Título: Proyecto 1: Algoritmo de Dijkstra con POO
+Nombre del autor: Axel Salvador Jimenez Lopez
+Fecha: 13 de octubre del 2026
+Descripción: Clases Nodo, Conexion y Grafo con Dijkstra recursivo."""
+
+
 # Nodo del grafo con su nombre y su lista de vecinos.
 class Nodo:
 

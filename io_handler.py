@@ -1,3 +1,8 @@
+"""Título: Proyecto 2: Lectura y escritura del CSV
+Nombre del autor: Axel Salvador Jimenez Lopez
+Fecha: 27 de octubre del 2026
+Descripción: Valida, guarda y carga las conexiones de nodos.csv."""
+
 import csv
 import math
 from pathlib import Path
