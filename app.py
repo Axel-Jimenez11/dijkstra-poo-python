@@ -266,7 +266,7 @@ def mostrar_tabla(
         hide_index=True,
         column_config={"Peso": st.column_config.NumberColumn(format="%g")},
     )
-    st.caption("Datos leídos de la base con JOIN. Lo nuevo aparece arriba.")
+    st.caption("Datos leídos de la base con JOIN.")
 
     if aristas:
         with st.expander("Ver grafo completo"):
