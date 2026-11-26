@@ -1,6 +1,6 @@
-streamlit>=1.40
-pandas
-flake8
-ruff
-mypy
-pandas-stubs
+# Streamlit: crea la interfaz web de la aplicación
+streamlit==1.67.0
+# pandas: lee la consulta SQL con JOIN y la convierte en tabla
+pandas==3.0.6
+# flake8: revisa que el código cumpla el estilo PEP 8
+flake8==7.5.0
