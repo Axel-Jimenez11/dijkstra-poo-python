@@ -4,59 +4,59 @@ Fecha: 13 de octubre del 2026
 Descripción: Clases Nodo, Conexion y Grafo con Dijkstra recursivo."""
 
 
-# Nodo del grafo con su nombre y su lista de vecinos.
 class Nodo:
+    """Nodo del grafo con su nombre y su lista de vecinos."""
 
-    # Crea un nodo sin vecinos.
     def __init__(self, nombre: str) -> None:
+        """Crea un nodo sin vecinos."""
         self.nombre = nombre
         self.vecinos: list[Conexion] = []
 
 
-# Conexión con peso entre dos nodos.
 class Conexion:
+    """Conexión con peso entre dos nodos."""
 
-    # Crea una conexión con origen, destino y peso.
     def __init__(self, origen: Nodo, destino: Nodo, peso: float) -> None:
+        """Crea una conexión con origen, destino y peso."""
         self.origen = origen
         self.destino = destino
         self.peso = peso
 
 
-# Grafo ponderado no dirigido con el algoritmo de Dijkstra.
 class Grafo:
+    """Grafo ponderado no dirigido con el algoritmo de Dijkstra."""
 
-    # Construye el grafo a partir de una lista de conexiones.
     def __init__(self, conexiones: list[tuple[str, str, float]]) -> None:
+        """Construye el grafo a partir de una lista de conexiones."""
         self.nodos: dict[str, Nodo] = {}
 
         for origen, destino, peso in conexiones:
             self.agregar_conexion(origen, destino, peso)
 
-    # Crea el nodo si no existe y lo regresa.
     def agregar_nodo(self, nombre: str) -> Nodo:
+        """Crea el nodo si no existe y lo regresa."""
         if nombre not in self.nodos:
             self.nodos[nombre] = Nodo(nombre)
 
         return self.nodos[nombre]
 
-    # Agrega una conexión en los dos sentidos.
     def agregar_conexion(
         self, nombre_origen: str, nombre_destino: str, peso: float
     ) -> None:
+        """Agrega una conexión en los dos sentidos."""
         nodo_origen = self.agregar_nodo(nombre_origen)
         nodo_destino = self.agregar_nodo(nombre_destino)
 
         nodo_origen.vecinos.append(Conexion(nodo_origen, nodo_destino, peso))
         nodo_destino.vecinos.append(Conexion(nodo_destino, nodo_origen, peso))
 
-    # Busca recursivamente el nodo no visitado con menor distancia.
     def buscar_nodo_mas_cercano(
         self,
         distancias: dict[str, float],
         visitados: list[str],
         posicion: int = 0,
     ) -> str | None:
+        """Busca recursivamente el nodo no visitado con menor distancia."""
         nombres = list(self.nodos)
 
         if posicion == len(nombres):
@@ -78,7 +78,6 @@ class Grafo:
 
         return siguiente_nodo
 
-    # Reemplaza el ciclo principal de Dijkstra por recursividad.
     def buscar_ruta(
         self,
         destino: str,
@@ -86,6 +85,7 @@ class Grafo:
         anteriores: dict[str, str | None],
         visitados: list[str],
     ) -> None:
+        """Reemplaza el ciclo principal de Dijkstra por recursividad."""
         nombre_actual = self.buscar_nodo_mas_cercano(distancias, visitados)
 
         if nombre_actual is None:
@@ -109,13 +109,13 @@ class Grafo:
 
         self.buscar_ruta(destino, distancias, anteriores, visitados)
 
-    # Construye recursivamente la ruta del origen al destino.
     def construir_camino(
         self,
         anteriores: dict[str, str | None],
         actual: str | None,
         camino: list[str],
     ) -> list[str]:
+        """Construye recursivamente la ruta del origen al destino."""
         if actual is None:
             camino.reverse()
             return camino
@@ -124,8 +124,8 @@ class Grafo:
 
         return self.construir_camino(anteriores, anteriores[actual], camino)
 
-    # Regresa la distancia mínima y la ruta completa entre dos nodos.
     def dijkstra(self, inicio: str, destino: str) -> tuple[float, list[str]]:
+        """Regresa la distancia mínima y la ruta completa entre dos nodos."""
         if inicio not in self.nodos:
             raise ValueError(f"El nodo '{inicio}' no existe.")
 

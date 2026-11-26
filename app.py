@@ -1,29 +1,30 @@
-"""Título: Proyecto 3: Interfaz web con Streamlit para Dijkstra
+"""Título: Proyecto 4: Interfaz Streamlit con base de datos relacional
 Nombre del autor: Axel Salvador Jimenez Lopez
-Fecha: 14 de noviembre del 2026
-Descripción: App Streamlit para agregar conexiones y calcular rutas."""
+Fecha: 25 de noviembre del 2026
+Descripción: App que guarda conexiones en la base de datos y calcula rutas."""
 
 from itertools import pairwise
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
 
-from grafo import Grafo
-from io_handler import (
+from db_handler import (
     Arista,
-    cargar_conexiones,
-    formatear_peso,
-    guardar_conexion,
-    validar_nombre,
-    validar_peso,
+    ErrorAcceso,
+    ErrorDatos,
+    TablaConexiones,
+    agregar_conexion,
+    convertir_aristas,
+    crear_bd,
+    leer_conexiones,
 )
+from grafos import Grafo
 
 RUTA_PORTADA = Path(__file__).parent / "portada.png"
 
 PASOS = [
     ("1. Agrega", "Captura origen, destino y peso de cada conexión."),
-    ("2. Se guarda", "Cada dato válido se escribe en nodos.csv."),
+    ("2. Se guarda", "Cada dato válido se inserta en la base de datos."),
     ("3. Calcula", "Elige inicio y destino para ver la ruta más corta."),
 ]
 
@@ -53,36 +54,60 @@ ESTILO_ARISTA = 'edge [color="#5E9A94", fontcolor="#CFE3DF"];'
 ESTILO_RUTA = 'color="#F59E0B", penwidth=3'
 
 
-# Lee el CSV una sola vez por sesión y guarda el grafo en memoria.
+def formatear_peso(peso: float) -> str:
+    """Regresa el peso sin decimales cuando es un número entero."""
+    if peso.is_integer():
+        return str(int(peso))
+
+    return str(peso)
+
+
+def recargar_estado() -> None:
+    """Lee la base de datos y actualiza el grafo y la tabla en memoria."""
+    tabla = leer_conexiones()
+    aristas = convertir_aristas(tabla)
+    st.session_state["tabla"] = tabla
+    st.session_state["aristas"] = aristas
+    st.session_state["grafo"] = Grafo(aristas)
+
+
 def iniciar_estado() -> None:
+    """Crea la base de datos y carga el grafo en memoria una sola vez."""
     if "grafo" in st.session_state:
         return
 
-    conexiones, avisos = cargar_conexiones()
-    st.session_state["conexiones"] = conexiones
-    st.session_state["avisos"] = avisos
-    st.session_state["grafo"] = Grafo(conexiones)
+    try:
+        crear_bd()
+        recargar_estado()
+    except ErrorAcceso as error:
+        # No se pudo abrir la base de datos.
+        st.error(f"No se pudo abrir la base de datos: {error}")
+        st.stop()
+    except ErrorDatos as error:
+        # El archivo está dañado o las tablas no se pueden consultar.
+        st.error(f"Hay un problema con los datos: {error}")
+        st.stop()
 
 
-# Aplica los estilos personalizados de la página.
 def aplicar_estilos() -> None:
+    """Aplica los estilos personalizados de la página."""
     st.markdown(ESTILOS, unsafe_allow_html=True)
 
 
-# Muestra el título, la imagen y los pasos de uso del proyecto.
 def mostrar_portada() -> None:
+    """Muestra el título, la imagen y los pasos de uso del proyecto."""
     columna_texto, columna_imagen = st.columns(
         [3, 2], gap="large", vertical_alignment="center"
     )
 
     with columna_texto:
         st.markdown(
-            '<div class="etiqueta">PROGRAMACIÓN III · PROYECTO 3</div>',
+            '<div class="etiqueta">PROGRAMACIÓN III · PROYECTO 4</div>',
             unsafe_allow_html=True,
         )
         st.title("Rutas más cortas con Dijkstra")
         st.write(
-            "Captura las conexiones de una red, guárdalas en nodos.csv "
+            "Guarda las conexiones de una red en una base de datos "
             "y calcula el camino de menor costo entre dos nodos."
         )
 
@@ -97,13 +122,13 @@ def mostrar_portada() -> None:
         )
 
 
-# Escapa las comillas de un nombre para usarlo dentro del código DOT.
 def comillas(nombre: str) -> str:
+    """Escapa las comillas de un nombre para usarlo dentro del código DOT."""
     return '"' + nombre.replace('"', '\\"') + '"'
 
 
-# Construye el código DOT del grafo y resalta la ruta indicada.
-def construir_dot(conexiones: list[Arista], camino: list[str]) -> str:
+def construir_dot(aristas: list[Arista], camino: list[str]) -> str:
+    """Construye el código DOT del grafo y resalta la ruta indicada."""
     tramos = {frozenset(par) for par in pairwise(camino)}
     lineas = ["graph G {", "bgcolor=transparent;", ESTILO_NODO, ESTILO_ARISTA]
 
@@ -112,7 +137,7 @@ def construir_dot(conexiones: list[Arista], camino: list[str]) -> str:
             f'{comillas(nombre)} [fillcolor="#FBBF24", color="#B45309"];'
         )
 
-    for origen, destino, peso in conexiones:
+    for origen, destino, peso in aristas:
         atributos = f'label="{formatear_peso(peso)}"'
 
         if frozenset((origen, destino)) in tramos:
@@ -127,51 +152,42 @@ def construir_dot(conexiones: list[Arista], camino: list[str]) -> str:
     return "\n".join(lineas)
 
 
-# Valida el formulario, guarda la conexión en el CSV y en el grafo.
 def guardar_desde_formulario() -> None:
+    """Inserta la conexión en la base de datos y sincroniza la memoria."""
     try:
-        origen = validar_nombre(st.session_state["campo_origen"])
-        destino = validar_nombre(st.session_state["campo_destino"])
-        peso = validar_peso(st.session_state["campo_peso"])
+        agregar_conexion(
+            st.session_state["campo_origen"],
+            st.session_state["campo_destino"],
+            st.session_state["campo_peso"],
+        )
+        recargar_estado()
     except ValueError as error:
-        # Campo vacío, peso con texto o número negativo.
-        st.session_state["mensaje"] = (
-            "error",
-            f"Dato inválido: {error}",
-        )
+        # Nombre vacío, nodos iguales, peso inválido o conexión repetida.
+        st.session_state["mensaje"] = ("error", f"Dato inválido: {error}")
+        return
+    except ErrorAcceso as error:
+        # La base de datos está bloqueada o no se puede escribir.
+        st.session_state["mensaje"] = ("error", str(error))
+        return
+    except ErrorDatos as error:
+        # La base de datos está dañada o la consulta falló.
+        st.session_state["mensaje"] = ("error", str(error))
         return
 
-    if origen == destino:
-        st.session_state["mensaje"] = (
-            "error",
-            "El origen y el destino deben ser nodos distintos.",
-        )
-        return
-
-    try:
-        guardar_conexion(origen, destino, peso)
-    except OSError as error:
-        # El archivo está abierto en otro programa o no hay permisos.
-        st.session_state["mensaje"] = (
-            "error",
-            f"No se pudo guardar la conexión: {error}",
-        )
-        return
-
-    grafo: Grafo = st.session_state["grafo"]
-    grafo.agregar_conexion(origen, destino, peso)
-    st.session_state["conexiones"].append((origen, destino, peso))
+    origen = st.session_state["campo_origen"].strip()
+    destino = st.session_state["campo_destino"].strip()
+    peso = formatear_peso(st.session_state["campo_peso"])
     st.session_state["mensaje"] = (
         "exito",
-        f"Conexión guardada: {origen} - {destino} ({formatear_peso(peso)})",
+        f"Conexión guardada: {origen} - {destino} ({peso})",
     )
     st.session_state["campo_origen"] = ""
     st.session_state["campo_destino"] = ""
-    st.session_state["campo_peso"] = ""
+    st.session_state["campo_peso"] = 1.0
 
 
-# Muestra el resultado del último intento de guardado.
 def mostrar_mensaje() -> None:
+    """Muestra el resultado del último intento de guardado."""
     mensaje: tuple[str, str] | None = st.session_state.pop("mensaje", None)
 
     if mensaje is None:
@@ -185,13 +201,17 @@ def mostrar_mensaje() -> None:
         st.error(texto)
 
 
-# Dibuja el formulario para agregar una conexión nueva.
 def mostrar_formulario() -> None:
+    """Dibuja el formulario para agregar una conexión nueva."""
+    st.session_state.setdefault("campo_peso", 1.0)
+
     with st.form("formulario_conexion", border=False):
         columnas = st.columns(3)
         columnas[0].text_input("Nodo origen", key="campo_origen")
         columnas[1].text_input("Nodo destino", key="campo_destino")
-        columnas[2].text_input("Peso", key="campo_peso")
+        columnas[2].number_input(
+            "Peso", min_value=0.01, step=1.0, key="campo_peso"
+        )
         st.form_submit_button(
             "Guardar conexión",
             type="primary",
@@ -201,28 +221,24 @@ def mostrar_formulario() -> None:
     mostrar_mensaje()
 
 
-# Pide origen y destino como texto y muestra la ruta más corta.
-def mostrar_calculo(grafo: Grafo, conexiones: list[Arista]) -> None:
-    if not conexiones:
-        st.info("No hay conexiones válidas. Agrega al menos una.")
+def mostrar_calculo(grafo: Grafo, aristas: list[Arista]) -> None:
+    """Muestra los selectores de nodos y la ruta más corta entre ellos."""
+    nombres = sorted(grafo.nodos)
+
+    if len(nombres) < 2:
+        st.info("Agrega al menos una conexión para calcular rutas.")
         return
 
-    st.caption("Nodos disponibles: " + ", ".join(grafo.nodos))
     columnas = st.columns(2)
-    texto_inicio = columnas[0].text_input("Nodo de inicio")
-    texto_destino = columnas[1].text_input("Nodo de destino")
+    inicio = columnas[0].selectbox("Nodo de inicio", nombres)
+    destino = columnas[1].selectbox(
+        "Nodo de destino", nombres, index=len(nombres) - 1
+    )
 
-    if not st.button("Calcular ruta", type="primary"):
+    if inicio is None or destino is None:
         return
 
-    try:
-        inicio = validar_nombre(texto_inicio)
-        destino = validar_nombre(texto_destino)
-        costo, camino = grafo.dijkstra(inicio, destino)
-    except ValueError as error:
-        # Campo vacío o nodo que no existe en el grafo.
-        st.error(f"Dato inválido: {error}")
-        return
+    costo, camino = grafo.dijkstra(inicio, destino)
 
     if not camino:
         st.warning(f"No existe una ruta de {inicio} a {destino}.")
@@ -232,47 +248,41 @@ def mostrar_calculo(grafo: Grafo, conexiones: list[Arista]) -> None:
     resultado[0].metric("Costo total", formatear_peso(costo))
     resultado[1].metric("Nodos en la ruta", len(camino))
     st.success("Camino mínimo: " + " -> ".join(camino))
-    st.graphviz_chart(construir_dot(conexiones, camino))
+    st.graphviz_chart(construir_dot(aristas, camino))
 
 
-# Muestra la tabla de conexiones, sus totales y los avisos del CSV.
 def mostrar_tabla(
-    grafo: Grafo, conexiones: list[Arista], avisos: list[str]
+    grafo: Grafo, tabla: TablaConexiones, aristas: list[Arista]
 ) -> None:
+    """Muestra la tabla de conexiones y sus totales."""
     st.subheader("Nodos y conexiones")
 
     totales = st.columns(2)
     totales[0].metric("Nodos", len(grafo.nodos))
-    totales[1].metric("Conexiones", len(conexiones))
+    totales[1].metric("Conexiones", len(tabla))
 
-    tabla = pd.DataFrame(
-        [
-            (origen, destino, formatear_peso(peso))
-            for origen, destino, peso in reversed(conexiones)
-        ],
-        columns=["Origen", "Destino", "Peso"],
+    st.dataframe(
+        tabla,
+        hide_index=True,
+        column_config={"Peso": st.column_config.NumberColumn(format="%g")},
     )
-    st.dataframe(tabla, hide_index=True)
-    st.caption("Las conexiones más recientes aparecen arriba.")
+    st.caption("Datos leídos de la base con JOIN.")
 
-    if avisos:
-        st.warning("\n\n".join(avisos))
-
-    if conexiones:
+    if aristas:
         with st.expander("Ver grafo completo"):
-            st.graphviz_chart(construir_dot(conexiones, []))
+            st.graphviz_chart(construir_dot(aristas, []))
 
 
-# Arma la página: portada, pestañas a la izquierda y tabla a la derecha.
 def main() -> None:
+    """Arma la página: portada, pestañas y tabla lateral derecha."""
     st.set_page_config(page_title="Dijkstra con Streamlit", layout="wide")
     iniciar_estado()
     aplicar_estilos()
     mostrar_portada()
 
     grafo: Grafo = st.session_state["grafo"]
-    conexiones: list[Arista] = st.session_state["conexiones"]
-    avisos: list[str] = st.session_state["avisos"]
+    tabla: TablaConexiones = st.session_state["tabla"]
+    aristas: list[Arista] = st.session_state["aristas"]
     columna_izquierda, columna_derecha = st.columns([3, 2], gap="large")
 
     with columna_izquierda:
@@ -284,10 +294,10 @@ def main() -> None:
             mostrar_formulario()
 
         with pestana_ruta:
-            mostrar_calculo(grafo, conexiones)
+            mostrar_calculo(grafo, aristas)
 
     with columna_derecha:
-        mostrar_tabla(grafo, conexiones, avisos)
+        mostrar_tabla(grafo, tabla, aristas)
 
 
 if __name__ == "__main__":
